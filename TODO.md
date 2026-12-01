@@ -11,13 +11,13 @@
 
 ## P1 — надёжность и безопасность
 
-- [ ] **5. Кэш постов.** Разбирать посты один раз при старте (или с проверкой mtime); для списка не рендерить HTML.
-- [ ] **6. Таймауты сервера.** Заменить `http.ListenAndServe` на `http.Server` с `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`; добавить graceful shutdown по SIGTERM.
-- [ ] **7. Слушать только loopback.** Адрес по умолчанию `127.0.0.1:8080` (за nginx).
-- [ ] **8. Парсинг frontmatter.** Перейти на YAML-парсер (например `goldmark-meta`), логировать невалидные даты вместо молчаливой подстановки нулевого времени; учесть `\r\n`.
-- [ ] **9. Конфигурация.** Вынести порт, `postsDir` и `distPath` в переменные окружения или флаги, чтобы не зависеть от каталога запуска.
-- [ ] **10. CSP и заголовки.** Убрать `'unsafe-inline'` из `script-src` (проверить, что Vite-сборка работает), удалить устаревший `X-XSS-Protection`; оставить рядом с `goldmark.Convert` комментарий, что `html.WithUnsafe()` включать нельзя из-за `dangerouslySetInnerHTML`.
-- [ ] **11. nginx.** Убрать заголовки для WebSocket (`Upgrade`, `Connection`, `proxy_cache_bypass`), добавить gzip и кэш-заголовки для статики, HSTS после настройки SSL.
+- [x] **5. Кэш постов.** Разбирать посты один раз при старте (или с проверкой mtime); для списка не рендерить HTML.
+- [x] **6. Таймауты сервера.** Заменить `http.ListenAndServe` на `http.Server` с `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`; добавить graceful shutdown по SIGTERM.
+- [x] **7. Слушать только loopback.** Адрес по умолчанию `127.0.0.1:8080` (за nginx).
+- [x] **8. Парсинг frontmatter.** Перейти на YAML-парсер (например `goldmark-meta`), логировать невалидные даты вместо молчаливой подстановки нулевого времени; учесть `\r\n`.
+- [x] **9. Конфигурация.** Вынести порт, `postsDir` и `distPath` в переменные окружения или флаги, чтобы не зависеть от каталога запуска.
+- [x] **10. CSP и заголовки.** Убрать `'unsafe-inline'` из `script-src` (проверить, что Vite-сборка работает), удалить устаревший `X-XSS-Protection`; оставить рядом с `goldmark.Convert` комментарий, что `html.WithUnsafe()` включать нельзя из-за `dangerouslySetInnerHTML`.
+- [x] **11. nginx.** Убрать заголовки для WebSocket (`Upgrade`, `Connection`, `proxy_cache_bypass`), добавить gzip и кэш-заголовки для статики, HSTS после настройки SSL.
 
 ## P2 — фронтенд
 

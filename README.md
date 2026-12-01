@@ -109,6 +109,10 @@ Write your post content in Markdown...
 
 Supported categories: `Personal`, `Religion`, `Dev`
 
+## Configuration
+
+Environment variables (all optional): `BLOG_ADDR` (default `127.0.0.1:8080`), `BLOG_POSTS_DIR` (default `./posts`), `BLOG_DIST_DIR` (default `../frontend/dist`).
+
 ## API Endpoints
 
 - `GET /api/posts` - List all posts (metadata only)

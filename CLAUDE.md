@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-- Backend (Go, module `blog`): `cd backend && go run cmd/main.go` (serves :8080) — or `./run-backend.sh`
+- Backend (Go, module `blog`): `cd backend && go run cmd/main.go` (serves 127.0.0.1:8080) — or `./run-backend.sh`. Config via env: `BLOG_ADDR`, `BLOG_POSTS_DIR` (default `./posts`), `BLOG_DIST_DIR` (default `../frontend/dist`)
 - Frontend (Vite + React + TS): `cd frontend && npm install && npm run dev` (:5173, proxies `/api` → `localhost:8080`) — or `./run-frontend.sh`
 - Frontend build / typecheck: `cd frontend && npm run build` (runs `tsc && vite build`; there is no separate lint script)
 - Backend build for VPS: `cd backend && GOOS=linux GOARCH=amd64 go build -o blog ./cmd/main.go`
@@ -16,8 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Two independent halves joined by a small JSON API:
 
 - **Backend** (`backend/cmd/main.go`, `backend/internal/handlers/handlers.go`): gorilla/mux router with `GET /api/posts` (metadata list, sorted by date desc) and `GET /api/posts/{slug}`. Any other path is served by `spaHandler` from `../frontend/dist` (falling back to `index.html` for client-side routes), so the Go binary serves the built SPA in production; unknown `/api/*` paths return 404. All responses get security headers (including a CSP) via the `securityHeaders` middleware.
-- **Posts are files, not a DB**: `backend/posts/*.md`. The slug is the filename without `.md`. Frontmatter (`title`, `date` as `YYYY-MM-DD`, `category`) is parsed by a hand-rolled line scanner (`extractFrontmatterField`), not a YAML library — only simple `key: value` lines work. The frontmatter is stripped (`stripFrontmatter`) and the rest is rendered by goldmark into `content`. The title comes from frontmatter and is rendered by the frontend, so post bodies must not start with their own `# Title`.
-- **Paths are relative to the working directory**: `postsDir = "./posts"` and `distPath = "../frontend/dist"`, so the backend must be started from `backend/`.
+- **Posts are files, not a DB**: `backend/posts/*.md`. The slug is the filename without `.md`. Frontmatter (`title`, `date` as `YYYY-MM-DD`, `category`) is YAML parsed with yaml.v3; an invalid date is logged and the post sorts last. The frontmatter is stripped (`stripFrontmatter`) and the rest is rendered by goldmark into `content`. The title comes from frontmatter and is rendered by the frontend, so post bodies must not start with their own `# Title`.
+- **Caching**: `handlers.Store` keeps rendered posts in memory and rebuilds the cache when the posts directory changes (file names/sizes/mtimes), so new posts need no restart. Defaults for the posts/dist paths are relative to the working directory, so start the backend from `backend/` or set the env vars.
 - **Slug safety**: `isValidSlug` only allows `^[a-z0-9]+(-[a-z0-9]+)*$`, so post filenames must be lowercase-kebab-case or they can't be fetched.
 - **Frontend** (`frontend/src`): react-router-dom routes in `App.tsx` (`/`, `/post/:slug`, `/about`) inside a shared `Layout`; styling is a single `styles/main.css`. Categories are `Personal`, `Religion`, `Dev`.
 
