@@ -110,7 +110,7 @@ server {
     }
 
     gzip on;
-    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
     gzip_min_length 256;
 }
 
@@ -127,7 +127,7 @@ server {
 #     add_header Strict-Transport-Security "max-age=31536000" always;
 #
 #     gzip on;
-#     gzip_types text/css application/javascript application/json image/svg+xml;
+#     gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
 #     gzip_min_length 256;
 #
 #     location / {
