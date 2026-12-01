@@ -171,7 +171,7 @@ This script will:
 - Update system packages
 - Install Go, Node.js, Nginx
 - Create `blog` user and directory structure
-- Configure firewall (UFW) - ports 22, 80, 443
+- Configure firewall (UFW) - ports 22, 80, 443. If UFW is already active, the script prints the current rules and asks for confirmation before resetting them (`ASSUME_YES=1` skips the question for non-interactive runs)
 - Create systemd service
 - Enable automatic security updates
 
@@ -184,6 +184,16 @@ From your local machine, run the deploy script:
 ```
 
 Example: `./deploy-to-vps.sh root@192.168.1.100`
+
+Each deploy builds a new release into `/home/blog/blog/releases/<timestamp>/` (via `rsync --delete`, so removed posts and old assets do not linger) and then atomically repoints the `/home/blog/blog/current` symlink and restarts the service. The last 5 releases are kept. To roll back, point `current` at an older release:
+
+```bash
+sudo ln -sfn /home/blog/blog/releases/<old> /home/blog/blog/current.new
+sudo mv -T /home/blog/blog/current.new /home/blog/blog/current
+sudo systemctl restart blog
+```
+
+On a VPS set up with an older version of `setup-vps.sh`, the deploy script stops and prints a one-line `sed` fix for `blog.service` (the service must run from `current/backend`).
 
 #### Step 3: Setup SSL with Let's Encrypt
 

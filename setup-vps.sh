@@ -36,6 +36,7 @@ apt-get install -y -qq \
     gnupg \
     lsb-release \
     ufw \
+    rsync \
     nginx \
     certbot \
     python3-certbot-nginx
@@ -67,11 +68,34 @@ else
 fi
 
 echo "[6/10] Creating blog directory structure..."
-mkdir -p "${BLOG_DIR}"/{backend,frontend}
+mkdir -p "${BLOG_DIR}/releases"
 chown -R "${BLOG_USER}:${BLOG_USER}" "${BLOG_DIR}"
 chmod 755 "${BLOG_DIR}"
 
 echo "[7/10] Configuring firewall (UFW)..."
+# ufw reset стирает ВСЕ правила (в том числе SSH на нестандартном порту) —
+# на уже настроенном сервере можно потерять доступ. Спрашиваем подтверждение.
+if ufw status | grep -q "^Status: active"; then
+    echo ""
+    echo "WARNING: UFW is already active. Current rules:"
+    ufw status numbered
+    echo ""
+    echo "This script will RESET them and leave only 22/tcp, 80/tcp and 443/tcp."
+    echo "If SSH listens on another port, you will lose access."
+    if [ "${ASSUME_YES:-}" = "1" ]; then
+        echo "ASSUME_YES=1 set, continuing."
+    elif [ -t 0 ]; then
+        read -r -p "Reset firewall rules? Type 'yes' to continue: " answer
+        if [ "${answer}" != "yes" ]; then
+            echo "Aborted. Re-run with your own firewall plan, or skip this step."
+            exit 1
+        fi
+    else
+        echo "Not a terminal and ASSUME_YES=1 is not set - aborting."
+        exit 1
+    fi
+fi
+
 # Reset UFW to default
 ufw --force reset
 
@@ -162,8 +186,8 @@ After=network.target
 Type=simple
 User=blog
 Group=blog
-WorkingDirectory=/home/blog/blog/backend
-ExecStart=/home/blog/blog/backend/blog
+WorkingDirectory=/home/blog/blog/current/backend
+ExecStart=/home/blog/blog/current/backend/blog
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -230,15 +254,12 @@ echo "  3. Wait for DNS propagation (5-30 minutes)"
 echo "  4. Test: ping your-domain.com"
 echo ""
 echo "Next steps:"
-echo "  1. Copy your blog files to ${BLOG_DIR}"
-echo "  2. Build the blog:"
-echo "     sudo -u ${BLOG_USER} bash -c '"
-echo "       cd ${BLOG_DIR}/frontend && npm install && npm run build"
-echo "       cd ${BLOG_DIR}/backend && go build -o blog ./cmd/main.go"
-echo "     '"
-echo "  3. Start the blog:"
-echo "     sudo systemctl start blog"
-echo "  4. Setup SSL with Let's Encrypt:"
+echo "  1. Deploy from your machine (builds and uploads a release):"
+echo "     ./deploy-to-vps.sh user@host"
+echo "     (releases go to ${BLOG_DIR}/releases, ${BLOG_DIR}/current points to the live one)"
+echo "  2. Check the service:"
+echo "     sudo systemctl status blog"
+echo "  3. Setup SSL with Let's Encrypt:"
 echo "     certbot --nginx -d your-domain.com -d www.your-domain.com"
 echo ""
 echo "=========================================="

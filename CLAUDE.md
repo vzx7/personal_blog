@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Frontend build / typecheck: `cd frontend && npm run build` (runs `tsc && vite build`; there is no separate lint script)
 - Backend build for VPS: `cd backend && GOOS=linux GOARCH=amd64 go build -o blog ./cmd/main.go`
 - Deploy: `./setup-vps.sh` (once, on a fresh Debian VPS as root), then `./deploy-to-vps.sh user@host`
-- There are no tests in the repo. Backend typecheck: `cd backend && go vet ./...`.
+- Backend tests and typecheck: `cd backend && go vet ./... && go test ./...` (Go is in `~/sdk/go/bin` on cvds). The frontend has no tests; CI (`.github/workflows/ci.yml`) runs gofmt, vet, test and `npm run build`.
 
 ## Architecture
 
