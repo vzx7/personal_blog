@@ -1,4 +1,9 @@
+import { CATEGORIES } from '../categories'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+
 function About() {
+  useDocumentTitle('About')
+
   return (
     <article className="about">
       <h1>About</h1>
@@ -12,9 +17,9 @@ function About() {
         clean typography. Posts are organized into three categories:
       </p>
       <ul>
-        <li><strong>Personal</strong> - Thoughts and experiences from daily life</li>
-        <li><strong>Religion</strong> - Reflections on faith and spirituality</li>
-        <li><strong>Dev</strong> - Software development tutorials and notes</li>
+        {CATEGORIES.map(c => (
+          <li key={c.name}><strong>{c.name}</strong> - {c.description}</li>
+        ))}
       </ul>
       <p>
         New posts are added manually. Feel free to explore and come back anytime.
