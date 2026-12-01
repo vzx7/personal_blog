@@ -8,7 +8,6 @@ dist/
 blog
 
 # Go
-go.sum
 *.test
 *.out
 

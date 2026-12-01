@@ -4,8 +4,6 @@ date: 2026-01-15
 category: Personal
 ---
 
-# Welcome to My Blog
-
 Hello! This is my personal blog where I share thoughts on various topics.
 
 ## About This Space

@@ -4,8 +4,6 @@ date: 2026-02-20
 category: Religion
 ---
 
-# Finding Peace in Daily Life
-
 In our busy modern world, finding moments of peace can be challenging.
 
 ## Morning Reflections

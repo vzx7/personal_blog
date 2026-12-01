@@ -58,7 +58,7 @@ blog/
 ### Prerequisites
 
 - Node.js 18+
-- Go 1.21+
+- Go 1.26+
 
 ### Quick Start
 
