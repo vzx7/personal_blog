@@ -4,8 +4,6 @@ date: 2026-03-10
 category: Dev
 ---
 
-# Building a Blog with Go and React
-
 Today I'm sharing how I built this very blog using Go for the backend and React for the frontend.
 
 ## Why This Stack?

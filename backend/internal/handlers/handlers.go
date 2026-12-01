@@ -96,7 +96,7 @@ func parseMarkdown(filename string) (Post, error) {
 	slug := strings.TrimSuffix(filename, ".md")
 
 	var html strings.Builder
-	if err := goldmark.Convert([]byte(content), &html); err != nil {
+	if err := goldmark.Convert([]byte(stripFrontmatter(content)), &html); err != nil {
 		return Post{}, err
 	}
 
@@ -107,6 +107,32 @@ func parseMarkdown(filename string) (Post, error) {
 		Category: category,
 		Content:  html.String(),
 	}, nil
+}
+
+// stripFrontmatter убирает блок frontmatter (--- ... ---) в начале файла,
+// чтобы он не попадал в отрендеренный HTML.
+func stripFrontmatter(content string) string {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	if !strings.HasPrefix(normalized, "---\n") {
+		return content
+	}
+	rest := normalized[len("---\n"):]
+	for offset := 0; offset < len(rest); {
+		end := strings.IndexByte(rest[offset:], '\n')
+		var line string
+		next := len(rest)
+		if end < 0 {
+			line = rest[offset:]
+		} else {
+			line = rest[offset : offset+end]
+			next = offset + end + 1
+		}
+		if strings.TrimSpace(line) == "---" {
+			return strings.TrimLeft(rest[next:], "\n")
+		}
+		offset = next
+	}
+	return content
 }
 
 func extractFrontmatterField(content, field string) string {

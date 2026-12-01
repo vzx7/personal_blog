@@ -3,6 +3,9 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
+	"path"
+	"path/filepath"
 
 	"blog/internal/handlers"
 
@@ -20,6 +23,21 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// spaHandler отдаёт статические файлы из dir, а для путей без файла
+// (клиентские маршруты вроде /post/slug или /about) — index.html.
+func spaHandler(dir string) http.Handler {
+	fileServer := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		clean := path.Clean("/" + r.URL.Path)
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(clean)))
+		if err != nil || info.IsDir() && clean != "/" {
+			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	r := mux.NewRouter()
 
@@ -28,7 +46,8 @@ func main() {
 
 	// Статические файлы с ограничением только для dist
 	distPath := "../frontend/dist"
-	r.PathPrefix("/").Handler(http.FileServer(http.Dir(distPath)))
+	r.PathPrefix("/api/").Handler(http.NotFoundHandler())
+	r.PathPrefix("/").Handler(spaHandler(distPath))
 
 	// Применяем заголовки безопасности
 	handler := securityHeaders(r)
