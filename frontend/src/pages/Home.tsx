@@ -1,28 +1,61 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { fetchJSON, isAbortError, PostMeta } from '../api'
+import { isKnownCategory } from '../categories'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
-interface Post {
-  slug: string
-  title: string
-  date: string
-  category: string
-}
+type State =
+  | { status: 'loading' }
+  | { status: 'ready'; posts: PostMeta[] }
+  | { status: 'error' }
 
 function Home() {
-  const [posts, setPosts] = useState<Post[]>([])
+  const [state, setState] = useState<State>({ status: 'loading' })
   const [searchParams] = useSearchParams()
   const category = searchParams.get('category')
 
+  useDocumentTitle(category ?? undefined)
+
   useEffect(() => {
-    fetch('/api/posts')
-      .then(res => res.json())
-      .then(data => setPosts(data))
-      .catch(console.error)
+    const controller = new AbortController()
+
+    fetchJSON<PostMeta[]>('/api/posts', controller.signal)
+      .then(posts => setState({ status: 'ready', posts }))
+      .catch(err => {
+        if (isAbortError(err)) return
+        console.error(err)
+        setState({ status: 'error' })
+      })
+
+    return () => controller.abort()
   }, [])
 
+  if (state.status === 'loading') {
+    return <div className="loading">Loading...</div>
+  }
+
+  if (state.status === 'error') {
+    return (
+      <div className="error">
+        <h1>Something went wrong</h1>
+        <p>Posts could not be loaded. Please try again later.</p>
+      </div>
+    )
+  }
+
+  if (category && !isKnownCategory(category)) {
+    return (
+      <div className="not-found">
+        <h1>Unknown category</h1>
+        <p>There is no category “{category}”.</p>
+        <Link to="/">← Back to all posts</Link>
+      </div>
+    )
+  }
+
   const filteredPosts = category
-    ? posts.filter(post => post.category === category)
-    : posts
+    ? state.posts.filter(post => post.category === category)
+    : state.posts
 
   return (
     <div className="home">

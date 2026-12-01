@@ -1,4 +1,5 @@
 import { Link, Outlet } from 'react-router-dom'
+import { CATEGORIES } from '../categories'
 
 function Layout() {
   return (
@@ -11,9 +12,11 @@ function Layout() {
             <li className="dropdown">
               <span>Categories</span>
               <ul className="dropdown-menu">
-                <li><Link to="/?category=Personal">Personal</Link></li>
-                <li><Link to="/?category=Religion">Religion</Link></li>
-                <li><Link to="/?category=Dev">Dev</Link></li>
+                {CATEGORIES.map(c => (
+                  <li key={c.name}>
+                    <Link to={`/?category=${encodeURIComponent(c.name)}`}>{c.name}</Link>
+                  </li>
+                ))}
               </ul>
             </li>
             <li><Link to="/about">About</Link></li>
@@ -24,7 +27,7 @@ function Layout() {
         <Outlet />
       </main>
       <footer>
-        <p>&copy; 2026 My Blog</p>
+        <p>&copy; {new Date().getFullYear()} My Blog</p>
       </footer>
     </div>
   )

@@ -273,7 +273,8 @@ footer {
 
 /* Loading & Not Found */
 .loading,
-.not-found {
+.not-found,
+.error {
   text-align: center;
   padding: 3rem 0;
 }
