@@ -8,7 +8,7 @@ A minimalist personal blog: two independent halves joined by a small JSON API.
 
 - **Backend** — Go (module `blog`), `gorilla/mux` router, `goldmark` (GFM, footnotes, definition lists, typographer) plus `chroma` for code highlighting, `yaml.v3` for frontmatter. In production the same binary serves the built SPA and the media files that live next to the posts.
 - **Frontend** — Vite + React 18 + TypeScript, `react-router-dom` v6, one hand-written stylesheet (`src/styles/main.css`), no UI framework, no state library.
-- **Storage** — Markdown files on disk (`backend/posts/*.md`). There is no database, no admin panel, no auth.
+- **Storage** — Markdown files on disk (`backend/posts/*.md`). There is no database, no admin panel, no auth. The layout is deliberately flat: `scan()` skips directories, so a nested post is silently invisible, and media file names share one namespace — prefix them with the owning post's slug (`welcome-hero.png`).
 
 Deployment target is a single Debian VPS behind nginx, managed by `setup-vps.sh` (one-time) and `deploy-to-vps.sh` (per release). `TODO.md` tracks a completed review-remediation plan (P0–P3).
 

@@ -113,6 +113,10 @@ slug and the URL: `backend/posts/my-first-post.md` is served at `/post/my-first-
 Slug rules are strict — `^[a-z0-9]+(-[a-z0-9]+)*$`, max 200 characters. Lowercase letters,
 digits and single hyphens only: `My_Post.md` parses fine but is unreachable through the API.
 
+All posts live **flat** in `backend/posts/`. Subdirectories are ignored by the backend
+(it only reads `.md` files in the top level of the posts directory), so never nest a post:
+it would silently stay unpublished.
+
 ### Frontmatter
 
 ```markdown
@@ -173,6 +177,11 @@ File names follow the same rule as slugs, plus an extension from the allowlist:
 excluded so the raw source of a post — including unpublished drafts — can never be fetched.
 SVG responses carry `Content-Security-Policy: default-src 'none'; sandbox`, because an SVG
 opened directly would otherwise be a document on the site's own origin.
+
+Media names are one namespace shared by every post, so prefix them with the owning post's
+slug: `welcome-hero.png`, `go-react-blog-arch.png`. Two posts that both want `diagram.png`
+would otherwise collide, and the prefix keeps `ls backend/posts/` readable once the blog
+grows.
 
 Supported categories: `Personal`, `Religion`, `Dev`
 
