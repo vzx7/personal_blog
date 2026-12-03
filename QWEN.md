@@ -6,7 +6,7 @@ Instructional context for Qwen Code when working in this repository.
 
 A minimalist personal blog: two independent halves joined by a small JSON API.
 
-- **Backend** — Go (module `blog`), `gorilla/mux` router, `goldmark` for Markdown, `yaml.v3` for frontmatter. In production the same binary serves the built SPA.
+- **Backend** — Go (module `blog`), `gorilla/mux` router, `goldmark` (GFM, footnotes, definition lists, typographer) plus `chroma` for code highlighting, `yaml.v3` for frontmatter. In production the same binary serves the built SPA and the media files that live next to the posts.
 - **Frontend** — Vite + React 18 + TypeScript, `react-router-dom` v6, one hand-written stylesheet (`src/styles/main.css`), no UI framework, no state library.
 - **Storage** — Markdown files on disk (`backend/posts/*.md`). There is no database, no admin panel, no auth.
 
@@ -50,7 +50,7 @@ CI (`.github/workflows/ci.yml`) runs on push to `main` and on every PR: backend 
 
 ## Architecture
 
-**Routing** (`backend/cmd/main.go`): `GET /api/posts` (metadata list, newest first), `GET /api/posts/{slug}` (metadata + rendered `content`). Any other `/api/*` path returns 404 via `http.NotFoundHandler()`. Everything else falls through to `spaHandler`, which serves files from `BLOG_DIST_DIR` and falls back to `index.html` for client-side routes. `/assets/*` gets `max-age=31536000, immutable`; `index.html` and other paths get `no-cache`.
+**Routing** (`backend/cmd/main.go`): `GET /api/posts` (metadata list, newest first), `GET /api/posts/{slug}` (metadata + rendered `content`), `GET /api/media/{name}` (an image/audio/video file from the posts directory, `handlers/media.go`). Any other `/api/*` path returns 404 via `http.NotFoundHandler()`. Everything else falls through to `spaHandler`, which serves files from `BLOG_DIST_DIR` and falls back to `index.html` for client-side routes. `/assets/*` gets `max-age=31536000, immutable`; `index.html` and other paths get `no-cache`.
 
 **Configuration** is environment-only, via the `getenv` helper: `BLOG_ADDR` (default `127.0.0.1:8080` — loopback only, nginx terminates public traffic), `BLOG_POSTS_DIR` (default `./posts`), `BLOG_DIST_DIR` (default `../frontend/dist`). Defaults are **relative to the working directory**, so start the backend from `backend/` or set the env vars explicitly.
 
@@ -58,9 +58,9 @@ CI (`.github/workflows/ci.yml`) runs on push to `main` and on every PR: backend 
 
 **Post cache** (`backend/internal/handlers/handlers.go`): `Store` keeps rendered posts in memory behind a `sync.RWMutex` and re-reads the directory only when a signature of `name|size|mtimeNano` for all `.md` files changes. New or edited posts need no restart. `snapshot()` uses double-checked locking; `ListPosts` returns entries with `Content` emptied.
 
-**Post parsing**: the slug is the filename minus `.md`. `splitFrontmatter` strips a leading `---…---` YAML block (normalizing CRLF and a UTF-8 BOM); a file with no frontmatter is valid and yields empty metadata. The body is rendered by goldmark into `content`. Invalid dates are logged and the post sorts last (`sort.SliceStable`, newest first); a missing title only logs a warning.
+**Post parsing**: the slug is the filename minus `.md`. `splitFrontmatter` strips a leading `---…---` YAML block (normalizing CRLF and a UTF-8 BOM); a file with no frontmatter is valid and yields empty metadata. Frontmatter fields: `title`, `date`, `category`, `excerpt`, `tags` (list) and `draft` (bool). The body is rendered by goldmark into `content` with the GFM, footnote, definition-list and typographer extensions plus chroma highlighting in class mode (theme CSS is the generated `frontend/src/styles/chroma.css`); raw HTML stays stripped. Invalid dates are logged and the post sorts last (`sort.SliceStable`, newest first); a missing title only logs a warning. A post with `draft: true` is skipped in `snapshot()` entirely, so it is absent from the list **and** 404s on `GET /api/posts/{slug}`.
 
-**Frontend**: `App.tsx` declares `/`, `/post/:slug`, `/about` nested under a shared `Layout`. `api.ts` exposes `PostMeta`/`PostFull`, `fetchJSON` (throws `ApiError` carrying the HTTP status so pages can distinguish 404 from a network/server failure) and `isAbortError`. Pages cancel in-flight fetches with `AbortController`. `Post.tsx` deliberately maps **400 (invalid slug) to the same "not found" UI as 404**, since a malformed slug is not the reader's error to debug. `hooks/useDocumentTitle.ts` keeps `document.title` in sync per page. `categories.ts` is the single source of truth for categories.
+**Frontend**: `App.tsx` declares `/`, `/post/:slug`, `/about` nested under a shared `Layout`. `api.ts` exposes `PostMeta`/`PostFull`, `fetchJSON` (throws `ApiError` carrying the HTTP status so pages can distinguish 404 from a network/server failure) and `isAbortError`. Pages cancel in-flight fetches with `AbortController`. `Post.tsx` deliberately maps **400 (invalid slug) to the same "not found" UI as 404**, since a malformed slug is not the reader's error to debug. `hooks/useDocumentTitle.ts` keeps `document.title` in sync per page. `categories.ts` is the single source of truth for categories. `main.tsx` imports `styles/chroma.css` **before** `styles/main.css`, so the site theme overrides the generated highlight theme's code-block background.
 
 ## Invariants — do not break these
 
@@ -70,6 +70,7 @@ CI (`.github/workflows/ci.yml`) runs on push to `main` and on every PR: backend 
 4. **Categories live only in `frontend/src/categories.ts`** and must match the `category` value in post frontmatter (`Personal`, `Religion`, `Dev`). Do not hardcode the list elsewhere.
 5. **Post bodies must not start with their own `# Title`** — the title comes from frontmatter and the frontend renders it as `<h1>`, so a body heading duplicates it.
 6. **`go.sum` is committed** and `frontend/dist` is git-ignored (see `.gitignore`). Do not re-ignore `go.sum`.
+7. **The media allowlist never includes `.md`** (`validMedia` in `handlers/media.go`): otherwise `/api/media/<slug>.md` would hand out a post's raw source — frontmatter and unpublished drafts included. SVG responses must keep their `default-src 'none'; sandbox` CSP override, because an SVG opened directly is a document on the site's own origin.
 
 ## Conventions
 
@@ -81,7 +82,6 @@ CI (`.github/workflows/ci.yml`) runs on push to `main` and on every PR: backend 
 
 ## Known gaps
 
-- The **README's "Project Structure" tree is stale** — it omits `src/api.ts`, `src/categories.ts`, `src/hooks/`, the Go test files and `frontend/dist`. Trust the filesystem, not that tree.
 - **No frontend tests and no linter**; regressions in the SPA are caught only by `tsc` during `npm run build`.
 - `TODO.md` has two open items, both requiring the owner: a real `deploy-to-vps.sh` run on the VPS, and a browser pass over `/`, `/post/welcome`, `/about` (including reload on client routes and a clean CSP console).
 - `backend/posts/` currently holds three sample posts: `welcome.md`, `go-react-blog.md`, `finding-peace.md`.

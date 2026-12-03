@@ -65,10 +65,14 @@ func main() {
 	distDir := getenv("BLOG_DIST_DIR", "../frontend/dist")
 
 	store := handlers.NewStore(postsDir)
+	// Медиа лежит рядом с постами: deploy-to-vps.sh копирует каталог posts
+	// целиком, так что отдельной доставки картинок не требуется.
+	media := handlers.NewMedia(postsDir)
 
 	r := mux.NewRouter()
 	r.HandleFunc("/api/posts", store.ListPosts).Methods("GET")
 	r.HandleFunc("/api/posts/{slug}", store.GetPost).Methods("GET")
+	r.HandleFunc("/api/media/{name}", media.ServeMedia).Methods("GET")
 	r.PathPrefix("/api/").Handler(http.NotFoundHandler())
 	r.PathPrefix("/").Handler(spaHandler(distDir))
 

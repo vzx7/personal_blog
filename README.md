@@ -15,7 +15,11 @@ A minimalist full-stack personal blog built with Go (backend) and React + TypeSc
 - **Backend**: Go REST API
   - List posts with metadata
   - Serve individual post content
-  - Markdown parsing with [goldmark](https://github.com/yuin/goldmark)
+  - Markdown parsing with [goldmark](https://github.com/yuin/goldmark): GFM tables,
+    strikethrough, task lists, autolinks, footnotes, definition lists
+  - Syntax highlighting with [chroma](https://github.com/alecthomas/chroma)
+  - Serve images, audio and video stored next to the posts
+  - Drafts, excerpts and tags in post frontmatter
 
 - **Categories**: Personal, Religion, Dev
 
@@ -27,25 +31,35 @@ blog/
 │   ├── src/
 │   │   ├── components/
 │   │   │   └── Layout.tsx
+│   │   ├── hooks/
+│   │   │   └── useDocumentTitle.ts
 │   │   ├── pages/
 │   │   │   ├── Home.tsx
 │   │   │   ├── Post.tsx
 │   │   │   └── About.tsx
 │   │   ├── styles/
-│   │   │   └── main.css
+│   │   │   ├── main.css
+│   │   │   └── chroma.css       # generated chroma theme for code blocks
+│   │   ├── api.ts
+│   │   ├── categories.ts
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── index.html
 │   └── package.json
 ├── backend/
 │   ├── cmd/
-│   │   └── main.go
+│   │   ├── main.go
+│   │   └── main_test.go
 │   ├── internal/
 │   │   └── handlers/
-│   │       └── handlers.go
+│   │       ├── handlers.go
+│   │       ├── handlers_test.go
+│   │       ├── media.go
+│   │       └── media_test.go
 │   ├── posts/
-│   │   └── *.md (sample posts)
-│   └── go.mod
+│   │   └── *.md (posts; images and other media live here too)
+│   ├── go.mod
+│   └── go.sum
 ├── run-frontend.sh
 ├── run-backend.sh
 ├── setup-vps.sh       # VPS setup script (Debian)
@@ -93,19 +107,72 @@ Alternatively, use the provided scripts:
 
 ## Adding Posts
 
-Add Markdown files to `backend/posts/` with frontmatter:
+A post is a single Markdown file in `backend/posts/`. The filename without `.md` is the
+slug and the URL: `backend/posts/my-first-post.md` is served at `/post/my-first-post`.
+
+Slug rules are strict — `^[a-z0-9]+(-[a-z0-9]+)*$`, max 200 characters. Lowercase letters,
+digits and single hyphens only: `My_Post.md` parses fine but is unreachable through the API.
+
+### Frontmatter
 
 ```markdown
 ---
 title: Your Post Title
 date: 2026-01-15
 category: Personal
+excerpt: One or two sentences shown on the home page under the title.
+tags:
+  - go
+  - markdown
+draft: false
 ---
 
-# Your content here
+## First section
 
 Write your post content in Markdown...
 ```
+
+| Field | Required | Notes |
+|-------|----------|-------|
+| `title` | yes | Rendered as the page `<h1>`; do not repeat it as a heading in the body. |
+| `date` | yes | `YYYY-MM-DD` exactly. An invalid date logs a warning and sorts the post last. |
+| `category` | yes | One of `Personal`, `Religion`, `Dev` (see `frontend/src/categories.ts`). |
+| `excerpt` | no | Preview text on the home page. |
+| `tags` | no | YAML list, shown as badges on the post page. |
+| `draft` | no | `true` hides the post from the list **and** from `/api/posts/{slug}`. |
+
+No restart is needed: the backend re-reads the posts directory whenever a file is added,
+removed or changed.
+
+### Markdown
+
+The renderer is [goldmark](https://github.com/yuin/goldmark) with the GFM, footnote and
+definition-list extensions, plus [chroma](https://github.com/alecthomas/chroma) for code
+highlighting. Supported: tables, `~~strikethrough~~`, `- [x]` task lists, bare-URL
+autolinks, `[^1]` footnotes, definition lists, and fenced code blocks with a language tag
+(` ```go `). A fenced block without a language tag renders as plain text. The typographer
+converts `"quotes"`, `--` and `...` to their typographic forms.
+
+Not supported, by design:
+
+- **Raw HTML is stripped.** `<div>`, `<img>` and `<iframe>` in a post become an HTML
+  comment, because post content reaches the browser through `dangerouslySetInnerHTML`
+  and raw HTML would be stored XSS.
+- Math, Mermaid diagrams and third-party embeds — iframes are blocked by the CSP.
+
+### Images and media
+
+Put files next to the posts and reference them as `/api/media/<name>`:
+
+```
+backend/posts/my-diagram.png   →   ![diagram](/api/media/my-diagram.png)
+```
+
+File names follow the same rule as slugs, plus an extension from the allowlist:
+`png jpg jpeg gif webp avif svg mp4 webm mp3 m4a ogg`. The `.md` extension is deliberately
+excluded so the raw source of a post — including unpublished drafts — can never be fetched.
+SVG responses carry `Content-Security-Policy: default-src 'none'; sandbox`, because an SVG
+opened directly would otherwise be a document on the site's own origin.
 
 Supported categories: `Personal`, `Religion`, `Dev`
 
@@ -117,6 +184,7 @@ Environment variables (all optional): `BLOG_ADDR` (default `127.0.0.1:8080`), `B
 
 - `GET /api/posts` - List all posts (metadata only)
 - `GET /api/posts/{slug}` - Get single post with content
+- `GET /api/media/{name}` - Serve an image, audio or video file from `backend/posts/`
 
 ## Production Build
 
@@ -283,8 +351,9 @@ server {
 
 ```bash
 scp new-post.md user@vps:~/blog/posts/
-sudo systemctl restart blog
 ```
+
+No service restart is needed: the post cache notices the new file on the next request.
 
 #### 7. Setup SSL (Let's Encrypt)
 

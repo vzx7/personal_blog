@@ -3,6 +3,9 @@ export interface PostMeta {
   title: string
   date: string
   category: string
+  // Бэкенд отдаёт их только заполненными (omitempty), поэтому опциональны.
+  excerpt?: string
+  tags?: string[]
 }
 
 export interface PostFull extends PostMeta {

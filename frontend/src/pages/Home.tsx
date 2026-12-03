@@ -69,6 +69,7 @@ function Home() {
               <Link to={`/post/${post.slug}`}>
                 <h2>{post.title}</h2>
               </Link>
+              {post.excerpt && <p className="post-excerpt">{post.excerpt}</p>}
               <div className="post-meta">
                 <span className="date">{post.date}</span>
                 <span className="category">{post.category}</span>

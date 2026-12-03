@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -72,7 +73,8 @@ func TestSplitFrontmatter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if front != (frontmatter{}) {
+		// frontmatter содержит срез Tags, поэтому только DeepEqual.
+		if !reflect.DeepEqual(front, frontmatter{}) {
 			t.Errorf("front = %+v, want empty", front)
 		}
 		if string(body) != "# Просто текст\n" {
@@ -86,7 +88,7 @@ func TestSplitFrontmatter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if front != (frontmatter{}) || string(body) != src {
+		if !reflect.DeepEqual(front, frontmatter{}) || string(body) != src {
 			t.Errorf("front = %+v, body = %q", front, body)
 		}
 	})
@@ -96,7 +98,7 @@ func TestSplitFrontmatter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if front != (frontmatter{}) || string(body) != "body\n" {
+		if !reflect.DeepEqual(front, frontmatter{}) || string(body) != "body\n" {
 			t.Errorf("front = %+v, body = %q", front, body)
 		}
 	})
@@ -271,5 +273,124 @@ func TestStoreReloadsOnChange(t *testing.T) {
 	get(t, srv.URL+"/api/posts", &list)
 	if len(list) != 1 || list[0].Slug != "b" {
 		t.Fatalf("после удаления файла list = %+v", list)
+	}
+}
+
+func TestMarkdownExtensions(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"таблица", "| a | b |\n|---|---|\n| 1 | 2 |\n", "<th>a</th>"},
+		{"зачёркнутый", "~~было~~\n", "<del>было</del>"},
+		{"task-лист", "- [x] готово\n- [ ] нет\n", `type="checkbox"`},
+		{"автолинк", "смотри http://example.com\n", `<a href="http://example.com">`},
+		{"сноска", "Текст[^1]\n\n[^1]: примечание\n", `class="footnotes"`},
+		{"definition-лист", "Термин\n:   определение\n", "<dt>Термин</dt>"},
+		{"типографика", `он сказал "привет" -- и ушёл...`, "&ldquo;привет&rdquo;"},
+		{"подсветка кода", "```go\nfmt.Println(1)\n```\n", `<pre class="chroma">`},
+		{"язык без подсветки", "```\nplain\n```\n", "<code>plain"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			post, err := parsePost("x", []byte(c.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(post.Content, c.want) {
+				t.Errorf("content = %q, want to contain %q", post.Content, c.want)
+			}
+		})
+	}
+
+	t.Run("сырой HTML по-прежнему вырезан", func(t *testing.T) {
+		post, err := parsePost("x", []byte("| a |\n|---|\n\n<div onclick=\"x\">текст</div>\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Таблицы разрешены, но html.WithUnsafe() не включён: разметка из
+		// markdown не должна становиться HTML-элементами страницы.
+		if strings.Contains(post.Content, "<div") || strings.Contains(post.Content, "onclick") {
+			t.Errorf("сырой HTML прошёл в content: %q", post.Content)
+		}
+		if !strings.Contains(post.Content, "raw HTML omitted") {
+			t.Errorf("content = %q, want комментарий о вырезанном HTML", post.Content)
+		}
+	})
+}
+
+func TestParsePostFrontmatterExtras(t *testing.T) {
+	t.Run("все поля", func(t *testing.T) {
+		src := "---\ntitle: T\ndate: 2026-01-02\ncategory: Dev\nexcerpt: Коротко о посте\ntags:\n  - go\n  - blog\ndraft: true\n---\n\nтекст\n"
+		post, err := parsePost("x", []byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if post.Excerpt != "Коротко о посте" {
+			t.Errorf("excerpt = %q", post.Excerpt)
+		}
+		if !reflect.DeepEqual(post.Tags, []string{"go", "blog"}) {
+			t.Errorf("tags = %v", post.Tags)
+		}
+		if !post.Draft {
+			t.Error("draft = false, want true")
+		}
+	})
+
+	t.Run("без новых полей", func(t *testing.T) {
+		post, err := parsePost("x", []byte("---\ntitle: T\n---\n\nтекст\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// omitempty должен убрать поля из JSON, поэтому nil и "".
+		if post.Excerpt != "" || post.Tags != nil || post.Draft {
+			t.Errorf("post = %+v", post)
+		}
+	})
+
+	t.Run("draft не уходит в JSON", func(t *testing.T) {
+		post, err := parsePost("x", []byte("---\ntitle: T\ndraft: true\n---\n\nтекст\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.Marshal(post)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "draft") {
+			t.Errorf("JSON = %s, want без поля draft", data)
+		}
+	})
+}
+
+func TestDraftsAreHidden(t *testing.T) {
+	dir := t.TempDir()
+	writePost(t, dir, "published.md", "---\ntitle: Published\ndate: 2026-01-01\n---\nтекст\n")
+	writePost(t, dir, "secret.md", "---\ntitle: Secret\ndate: 2026-02-01\ndraft: true\n---\nчерновик\n")
+	srv := newTestServer(t, dir)
+
+	var list []Post
+	if code := get(t, srv.URL+"/api/posts", &list); code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	if len(list) != 1 || list[0].Slug != "published" {
+		t.Fatalf("list = %+v, want только published", list)
+	}
+	// Черновик недоступен и по прямому slug, а не только скрыт из списка.
+	if code := get(t, srv.URL+"/api/posts/secret", nil); code != http.StatusNotFound {
+		t.Errorf("draft по slug: status = %d, want 404", code)
+	}
+
+	// Публикация черновика не требует перезапуска: кэш перечитывает каталог.
+	writePost(t, dir, "secret.md", "---\ntitle: Secret\ndate: 2026-02-01\ndraft: false\n---\nчерновик\n")
+	list = nil
+	get(t, srv.URL+"/api/posts", &list)
+	if len(list) != 2 {
+		t.Fatalf("после публикации list = %+v, want 2 поста", list)
+	}
+	var post Post
+	if code := get(t, srv.URL+"/api/posts/secret", &post); code != http.StatusOK {
+		t.Errorf("после публикации status = %d, want 200", code)
 	}
 }

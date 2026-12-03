@@ -14,17 +14,24 @@ import (
 	"sync"
 	"time"
 
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/gorilla/mux"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark-highlighting/v2"
+	"github.com/yuin/goldmark/extension"
 	"gopkg.in/yaml.v3"
 )
 
 type Post struct {
-	Slug     string `json:"slug"`
-	Title    string `json:"title"`
-	Date     string `json:"date"`
-	Category string `json:"category"`
-	Content  string `json:"content,omitempty"`
+	Slug     string   `json:"slug"`
+	Title    string   `json:"title"`
+	Date     string   `json:"date"`
+	Category string   `json:"category"`
+	Excerpt  string   `json:"excerpt,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+	// Draft наружу не отдаётся: черновик либо в списке, либо по slug — 404.
+	Draft   bool   `json:"-"`
+	Content string `json:"content,omitempty"`
 }
 
 const dateLayout = "2006-01-02"
@@ -34,8 +41,23 @@ var validSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // md — конвертер markdown. НЕ включать html.WithUnsafe(): HTML постов
 // выводится на фронтенде через dangerouslySetInnerHTML, и сырой HTML
-// в markdown превратился бы в XSS.
-var md = goldmark.New()
+// в markdown превратился бы в XSS. Расширения ниже его не включают: GFM,
+// сноски и definition-листы дают разметку, но не пропускают сырой HTML.
+// Подсветка — chroma в режиме классов, поэтому цвета задаёт CSS темы
+// (frontend/src/styles/chroma.css), а не инлайновые style, которые
+// заблокированы CSP без unsafe-inline.
+var md = goldmark.New(
+	goldmark.WithExtensions(
+		extension.GFM,
+		extension.Footnote,
+		extension.DefinitionList,
+		extension.Typographer,
+		highlighting.NewHighlighting(
+			highlighting.WithStyle("github"),
+			highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
+		),
+	),
+)
 
 // Store держит отрендеренные посты в памяти и перечитывает каталог,
 // когда меняется состав файлов, их размер или время изменения.
@@ -121,6 +143,11 @@ func (s *Store) snapshot() ([]Post, map[string]Post, error) {
 			log.Printf("Error parsing %s: %v", name, err)
 			continue
 		}
+		// Черновик не кладём и в map: иначе его можно было бы прочитать
+		// по прямому /api/posts/{slug}, минуя список.
+		if post.Draft {
+			continue
+		}
 		posts[post.Slug] = post
 		meta := post
 		meta.Content = ""
@@ -169,9 +196,12 @@ func isValidSlug(slug string) bool {
 }
 
 type frontmatter struct {
-	Title    string `yaml:"title"`
-	Date     string `yaml:"date"`
-	Category string `yaml:"category"`
+	Title    string   `yaml:"title"`
+	Date     string   `yaml:"date"`
+	Category string   `yaml:"category"`
+	Excerpt  string   `yaml:"excerpt"`
+	Tags     []string `yaml:"tags"`
+	Draft    bool     `yaml:"draft"`
 }
 
 func (s *Store) parseFile(filename string) (Post, error) {
@@ -215,6 +245,9 @@ func parsePost(slug string, data []byte) (Post, error) {
 		Title:    front.Title,
 		Date:     front.Date,
 		Category: front.Category,
+		Excerpt:  front.Excerpt,
+		Tags:     front.Tags,
+		Draft:    front.Draft,
 		Content:  html.String(),
 	}, nil
 }

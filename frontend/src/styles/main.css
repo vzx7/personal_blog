@@ -166,6 +166,19 @@ a:hover {
   border-radius: 3px;
 }
 
+.post-meta .tag {
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  font-size: 0.85rem;
+}
+
+.post-excerpt {
+  color: #555;
+  margin-bottom: 0.5rem;
+}
+
 /* Post Content */
 .post {
   margin-bottom: 2rem;
@@ -228,13 +241,97 @@ a:hover {
 
 .post-content h1,
 .post-content h2,
-.post-content h3 {
+.post-content h3,
+.post-content h4,
+.post-content h5,
+.post-content h6 {
   margin-top: 2rem;
 }
 
 .post-content h1:first-child,
 .post-content h2:first-child {
   margin-top: 0;
+}
+
+.post-content hr {
+  border: none;
+  border-top: 1px solid #ddd;
+  margin: 2rem 0;
+}
+
+.post-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border-radius: 5px;
+}
+
+.post-content del {
+  color: #888;
+}
+
+/* Таблица шире колонки в 700px — прокручивается сама, а не ломает вёрстку. */
+.post-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin-bottom: 1.5rem;
+}
+
+.post-content th,
+.post-content td {
+  border: 1px solid #ddd;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.post-content th {
+  background: var(--code-bg);
+}
+
+.post-content tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+/* У пунктов task-листа маркер не нужен: его заменяет чекбокс. */
+.post-content li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.2rem;
+}
+
+.post-content li input[type='checkbox'] {
+  margin-right: 0.4rem;
+}
+
+.post-content dl {
+  margin-bottom: 1.5rem;
+}
+
+.post-content dt {
+  font-weight: 600;
+  margin-top: 0.75rem;
+}
+
+.post-content dd {
+  margin-left: 1.5rem;
+  color: #555;
+}
+
+.post-content sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+/* Отбивка от текста: разделитель даёт hr внутри блока сносок. */
+.post-content .footnotes {
+  margin-top: 2.5rem;
+  font-size: 0.9rem;
+}
+
+.post-content .footnotes ol {
+  padding-left: 1.5rem;
 }
 
 .back-link {

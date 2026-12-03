@@ -67,6 +67,9 @@ function Post() {
         <div className="post-meta">
           <span className="date">{post.date}</span>
           <span className="category">{post.category}</span>
+          {post.tags?.map(tag => (
+            <span className="tag" key={tag}>{tag}</span>
+          ))}
         </div>
       </header>
       <div
